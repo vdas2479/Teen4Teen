@@ -58,7 +58,7 @@ export default function VolunteerResources() {
         </Link>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "2rem", marginTop: "2rem", alignItems: "flex-start" }}>
+      <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "2rem", marginTop: "2rem", alignItems: "flex-start" }}>
         {/* Workshops */}
         <div className="card">
           <div style={{ display: "flex", alignItems: "center", gap: "0.7rem", marginBottom: "1rem" }}>
@@ -113,7 +113,7 @@ export default function VolunteerResources() {
             <form onSubmit={submit}>
               {error && <p style={{ color: "var(--pink-deep)" }}>{error}</p>}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem" }}>
+              <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem" }}>
                 <div className="field"><label>Full name</label><input required value={form.name} onChange={e => update("name", e.target.value)} /></div>
                 <div className="field"><label>Email</label><input required type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
                 <div className="field"><label>Country or region</label><input value={form.country} onChange={e => update("country", e.target.value)} /></div>
@@ -143,7 +143,7 @@ export default function VolunteerResources() {
                 I'm open to being a teen peer supporter, in addition to or instead of therapy volunteering
               </label>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem", marginTop: "0.6rem" }}>
+              <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem", marginTop: "0.6rem" }}>
                 <div className="field"><label>Availability (hrs/week)</label><input value={form.availability_hours} onChange={e => update("availability_hours", e.target.value)} placeholder="e.g. 3" /></div>
                 <div className="field"><label>Time zone</label><input value={form.timezone} onChange={e => update("timezone", e.target.value)} placeholder="e.g. GMT+3" /></div>
               </div>

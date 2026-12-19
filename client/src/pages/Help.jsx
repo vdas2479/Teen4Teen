@@ -39,7 +39,7 @@ export default function Help() {
 
   return (
     <div className="page">
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "2.5rem", alignItems: "flex-start" }}>
+      <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "2.5rem", alignItems: "flex-start" }}>
         {/* Left column */}
         <div>
           <span className="eyebrow">Help</span>
@@ -87,7 +87,7 @@ export default function Help() {
             <form onSubmit={submit}>
               {error && <p style={{ color: "var(--pink-deep)" }}>{error}</p>}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem" }}>
+              <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem" }}>
                 <div className="field"><label>Display name (optional)</label><input value={form.display_name} onChange={e => update("display_name", e.target.value)} /></div>
                 <div className="field"><label>Email</label><input required type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
               </div>

@@ -38,7 +38,7 @@ export default function NavBar({ volunteerInfo, onVolunteerLogout }) {
         </div>
       )}
 
-    <header style={{
+    <header className="site-header" style={{
       background: "rgba(255,255,255,0.7)",
       backdropFilter: "blur(10px)",
       position: "sticky",

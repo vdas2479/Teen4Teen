@@ -74,6 +74,9 @@ app.use((err, req, res, next) => {
     err?.details ? `| details: ${err.details}` : "", err?.hint ? `| hint: ${err.hint}` : "",
     err?.code ? `| code: ${err.code}` : "");
   if (res.headersSent) return next(err);
+  // Garbled or oversized request bodies are the sender's fault (400/413), not a server error.
+  if (err?.type === "entity.parse.failed") return res.status(400).json({ error: "That request couldn't be read. Please try again." });
+  if (err?.type === "entity.too.large") return res.status(413).json({ error: "That submission is too large." });
   res.status(500).json({ error: "Something went wrong on our end. Please try again." });
 });
 

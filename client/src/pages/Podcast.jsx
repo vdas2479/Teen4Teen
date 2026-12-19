@@ -40,7 +40,7 @@ export default function Podcast() {
 
       {loading && <p>Loading...</p>}
 
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "2rem", alignItems: "flex-start" }}>
+      <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "2rem", alignItems: "flex-start" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.4rem" }}>
           {!loading && filtered.length === 0 && <p style={{ color: "var(--gray)" }}>No videos in this category yet.</p>}
           {filtered.map(video => {

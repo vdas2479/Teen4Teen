@@ -227,6 +227,17 @@ button[disabled] { opacity: 0.5; cursor: not-allowed; transform: none !important
   flex-shrink: 0;
 }
 
+/* ── Phones: stack side-by-side layouts into one column ─────────── */
+/* Layouts use inline grid styles, so !important is needed to override them. */
+@media (max-width: 760px) {
+  .stack-mobile { grid-template-columns: 1fr !important; gap: 1.4rem !important; }
+  /* The Community form sits above the feed on phones, so it shouldn't stick or scroll on its own. */
+  .sticky-desktop { position: static !important; max-height: none !important; overflow: visible !important; }
+  /* A sticky header that has wrapped onto several lines would cover too much of a small screen. */
+  .site-header { position: static !important; }
+  .page, .page-narrow { padding-left: 1rem; padding-right: 1rem; }
+}
+
 /* ── Toast (small confirmation popup, bottom-centre of the screen) ── */
 .toast {
   position: fixed;

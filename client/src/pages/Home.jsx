@@ -24,7 +24,7 @@ export default function Home() {
       {/* ── Hero ──────────────────────────────────────────────────── */}
       <div className="page" style={{ paddingTop: "3rem", overflow: "hidden" }}>
         <Decor variant="hero" />
-        <div style={{
+        <div className="stack-mobile" style={{
           position: "relative", zIndex: 1,
           display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: "3rem", alignItems: "center"
         }}>

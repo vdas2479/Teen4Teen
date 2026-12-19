@@ -144,7 +144,7 @@ function ChatPanel({ chat, volunteerToken }) {
           marginBottom: "0.6rem"
         }}>
           <p style={{ fontWeight: 700, fontSize: "0.85rem", color: "#6B5300", margin: "0 0 0.6rem" }}>📅 Propose a call time</p>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem 0.8rem" }}>
+          <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem 0.8rem" }}>
             <div className="field" style={{ margin: 0 }}>
               <label style={{ fontSize: "0.8rem" }}>Date</label>
               <input type="date" value={callForm.date} onChange={e => setCallForm({ ...callForm, date: e.target.value })} />
@@ -444,7 +444,7 @@ export default function VolunteerDashboard({ volunteerToken, volunteerInfo, onLo
         <>
           <div className="card" style={{ marginBottom: "1rem" }}>
             <h2 style={{ fontSize: "1.05rem", marginBottom: "0.8rem" }}>Your profile</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.3rem 1.5rem", fontSize: "0.9rem" }}>
+            <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.3rem 1.5rem", fontSize: "0.9rem" }}>
               <p style={{ margin: 0 }}><strong>Country:</strong> {vol.country || "—"}</p>
               <p style={{ margin: 0 }}><strong>Languages:</strong> {vol.languages || "—"}</p>
               <p style={{ margin: 0 }}><strong>Availability:</strong> {vol.availability_hours ? `${vol.availability_hours} hrs/wk` : "—"}</p>

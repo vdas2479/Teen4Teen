@@ -79,7 +79,7 @@ export default function WorkshopDetail() {
         <span className="eyebrow">{isVirtual ? "Virtual workshop" : "In-person event"}</span>
         <h1 style={{ fontSize: "1.8rem", marginBottom: "1rem" }}>{workshop.title}</h1>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.8rem 2rem", marginBottom: workshop.description ? "1.2rem" : 0 }}>
+        <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.8rem 2rem", marginBottom: workshop.description ? "1.2rem" : 0 }}>
           <div>
             <p style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--gray-soft)", margin: "0 0 0.2rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>Date</p>
             <p style={{ margin: 0, fontWeight: 600 }}>{workshop.date}</p>
@@ -148,7 +148,7 @@ export default function WorkshopDetail() {
                 {error}
               </div>
             )}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem" }}>
+            <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 1rem" }}>
               <div className="field">
                 <label>Your name</label>
                 <input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="First name or nickname" />

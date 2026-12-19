@@ -190,10 +190,10 @@ export default function Community({ volunteerToken, volunteerInfo }) {
   }
 
   return (
-    <div className="page" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "2rem", alignItems: "flex-start" }}>
+    <div className="page stack-mobile" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "2rem", alignItems: "flex-start" }}>
       {/* Sidebar */}
       {/* Capped to the screen height with its own scrollbar, so the Post button is always reachable */}
-      <div className="card" style={{ position: "sticky", top: 90, maxHeight: "calc(100vh - 110px)", overflowY: "auto" }}>
+      <div className="card sticky-desktop" style={{ position: "sticky", top: 90, maxHeight: "calc(100vh - 110px)", overflowY: "auto" }}>
         <span className="eyebrow">Community</span>
         <h1 style={{ fontSize: "2rem" }}>Ask, answer, and feel less alone.</h1>
         <p style={{ fontSize: "0.9rem" }}>

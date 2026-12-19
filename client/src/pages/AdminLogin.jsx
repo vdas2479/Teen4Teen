@@ -23,7 +23,7 @@ export default function AdminLogin({ onLogin }) {
 
   return (
     <div>
-      <div className="page" style={{ display: "grid", gridTemplateColumns: "1fr 1.1fr", gap: "2.5rem", alignItems: "center", paddingTop: "3.5rem" }}>
+      <div className="page stack-mobile" style={{ display: "grid", gridTemplateColumns: "1fr 1.1fr", gap: "2.5rem", alignItems: "center", paddingTop: "3.5rem" }}>
         <div>
           <span className="eyebrow">Admin</span>
           <h1>Teen4Teen admin access.</h1>
