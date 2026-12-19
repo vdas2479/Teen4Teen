@@ -57,6 +57,8 @@ export const api = {
   listAllPosts: () => request("/community/posts/all"), // admin only — includes hidden posts
   createPost: (body, token) => request("/community/posts", { method: "POST", body: JSON.stringify(body), headers: authHeader(token) }),
   reply: (postId, body, token) => request(`/community/posts/${postId}/replies`, { method: "POST", body: JSON.stringify(body), headers: authHeader(token) }),
+  editMyPost: (postId, body, ownerKey) => request(`/community/posts/${postId}`, { method: "PATCH", body: JSON.stringify(body), headers: { "X-Post-Owner-Key": ownerKey } }),
+  deleteMyPost: (postId, ownerKey) => request(`/community/posts/${postId}/mine`, { method: "DELETE", headers: { "X-Post-Owner-Key": ownerKey } }),
   flagPost: (postId, body = {}) => request(`/community/posts/${postId}/flag`, { method: "POST", body: JSON.stringify(body) }),
   moderatePost: (postId, patch) => request(`/community/posts/${postId}/moderate`, { method: "PATCH", body: JSON.stringify(patch) }),
   deletePost: (postId) => request(`/community/posts/${postId}`, { method: "DELETE" }),

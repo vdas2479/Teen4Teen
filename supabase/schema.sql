@@ -51,6 +51,9 @@ create table community_posts (
   is_hidden boolean default false,
   flag_count integer default 0,
   moderator_note text,
+  owner_key_hash text,                -- sha256 of the poster's private edit/delete key; never sent to browsers
+  edited_at timestamptz,
+  edit_history jsonb default '[]',    -- earlier versions, kept so moderators can see what was changed
   created_at timestamptz default now()
 );
 

@@ -19,6 +19,32 @@ function timeAgo(iso) {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
+// How many posts show before "See more", and how many each click reveals.
+const INITIAL_POSTS = 6;
+const MORE_STEP = 8;
+
+// Browser storage key holding { postId: ownerKey } for posts made on this device.
+const MY_POSTS_KEY = "t4t_my_posts";
+
+// Reads this device's saved post owner keys (empty if storage is unavailable).
+function loadMyKeys() {
+  try { return JSON.parse(localStorage.getItem(MY_POSTS_KEY)) || {}; } catch { return {}; }
+}
+
+// Saves this device's post owner keys (silently skipped if storage is unavailable).
+function saveMyKeys(keys) {
+  try { localStorage.setItem(MY_POSTS_KEY, JSON.stringify(keys)); } catch { /* private mode etc. */ }
+}
+
+// Returns an age-group label ("Today", "This week", ...) for a post's timestamp.
+function ageGroup(iso) {
+  const days = (Date.now() - new Date(iso).getTime()) / 86400000;
+  if (days < 1) return "Today";
+  if (days < 7) return "This week";
+  if (days < 30) return "This month";
+  return "Older";
+}
+
 export default function Community({ volunteerToken, volunteerInfo }) {
   const isApprovedVolunteer = volunteerInfo?.status === "Approved";
   const tierLabel = volunteerInfo?.tier === "Young" ? "Young Responder" : "Verified Responder";
@@ -34,6 +60,87 @@ export default function Community({ volunteerToken, volunteerInfo }) {
   const [communityConsent, setCommunityConsent] = useState(false);
   const postBlocked = !isApprovedVolunteer && !communityConsent;
   const consentRef = useRef(null);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_POSTS);
+  const [toast, setToast] = useState(null); // { text, error }
+  const [posting, setPosting] = useState(false);
+  const toastTimer = useRef(null);
+
+  // Shows a small popup message for a few seconds, replacing any current one.
+  function showToast(text, error = false) {
+    clearTimeout(toastTimer.current);
+    setToast({ text, error });
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }
+
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const [topicFilter, setTopicFilter] = useState("All");
+  const [myKeys, setMyKeys] = useState(loadMyKeys);
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [editTopic, setEditTopic] = useState("General");
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  // Records (or forgets, when key is null) the owner key for one of this device's posts.
+  function rememberKey(postId, key) {
+    setMyKeys(prev => {
+      const next = { ...prev };
+      if (key) next[postId] = key; else delete next[postId];
+      saveMyKeys(next);
+      return next;
+    });
+  }
+
+  // Opens the inline editor for one of the user's own posts.
+  function startEdit(post) {
+    setConfirmDeleteId(null);
+    setEditingId(post.id);
+    setEditText(post.content);
+    setEditTopic(post.topic || "General");
+  }
+
+  // Sends the edited text/topic to the server and swaps the updated post into the feed.
+  async function saveEdit(postId) {
+    if (!editText.trim()) return;
+    try {
+      const { post } = await api.editMyPost(postId, { content: editText.trim(), topic: editTopic }, myKeys[postId]);
+      setPosts(prev => prev.map(p => p.id === postId ? post : p));
+      setEditingId(null);
+      showToast("💜 Your post has been updated!");
+    } catch (err) {
+      showToast(err.message || "Sorry, your changes couldn't be saved.", true);
+    }
+  }
+
+  // Permanently deletes one of the user's own posts and removes it from the feed.
+  async function deleteMine(postId) {
+    try {
+      await api.deleteMyPost(postId, myKeys[postId]);
+      setPosts(prev => prev.filter(p => p.id !== postId));
+      rememberKey(postId, null);
+      setConfirmDeleteId(null);
+      showToast("Your post has been deleted.");
+    } catch (err) {
+      showToast(err.message || "Sorry, your post couldn't be deleted.", true);
+    }
+  }
+
+  // Older posts saved before topics existed are treated as "General".
+  const topicOf = p => p.topic || "General";
+  const topicCounts = posts.reduce((acc, p) => ({ ...acc, [topicOf(p)]: (acc[topicOf(p)] || 0) + 1 }), {});
+
+  // Switches the feed to one topic (or "All") and starts again from the newest posts.
+  function chooseTopic(t) {
+    setTopicFilter(t);
+    setVisibleCount(INITIAL_POSTS);
+  }
+
+  // Newest first, regardless of the order the server returns them in.
+  const sortedPosts = posts
+    .filter(p => topicFilter === "All" || topicOf(p) === topicFilter)
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const visiblePosts = sortedPosts.slice(0, visibleCount);
+  const hiddenCount = sortedPosts.length - visiblePosts.length;
 
   useEffect(() => {
     api.listPosts().then(d => setPosts(d.posts)).finally(() => setLoading(false));
@@ -42,17 +149,28 @@ export default function Community({ volunteerToken, volunteerInfo }) {
   async function submitPost(e) {
     e.preventDefault();
     if (!newPost.trim()) return;
-    if (postBlocked) return;
-    const { post } = await api.createPost({
-      display_name: displayName.trim() || "anonymous",
-      content: newPost.trim(),
-      country: country.trim() || null,
-      topic,
-      consent_text: consentRef.current?.innerText || "",
-      terms_version: LEGAL_CONFIG.effectiveDate
-    }, volunteerToken);
-    setPosts([post, ...posts]);
-    setNewPost("");
+    if (postBlocked || posting) return;
+    setPosting(true);
+    try {
+      const { post, owner_key } = await api.createPost({
+        display_name: displayName.trim() || "anonymous",
+        content: newPost.trim(),
+        country: country.trim() || null,
+        topic,
+        consent_text: consentRef.current?.innerText || "",
+        terms_version: LEGAL_CONFIG.effectiveDate
+      }, volunteerToken);
+      setPosts(prev => [post, ...prev]);
+      if (owner_key) rememberKey(post.id, owner_key);
+      setNewPost("");
+      // If the feed is filtered to a different topic, switch so the new post is visible.
+      if (topicFilter !== "All" && topicFilter !== topicOf(post)) chooseTopic(topicOf(post));
+      showToast("💜 Your post has been successfully posted!");
+    } catch {
+      showToast("Sorry, your post couldn't be posted. Please try again.", true);
+    } finally {
+      setPosting(false);
+    }
   }
 
   async function submitReply(postId) {
@@ -74,7 +192,8 @@ export default function Community({ volunteerToken, volunteerInfo }) {
   return (
     <div className="page" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "2rem", alignItems: "flex-start" }}>
       {/* Sidebar */}
-      <div className="card" style={{ position: "sticky", top: 90 }}>
+      {/* Capped to the screen height with its own scrollbar, so the Post button is always reachable */}
+      <div className="card" style={{ position: "sticky", top: 90, maxHeight: "calc(100vh - 110px)", overflowY: "auto" }}>
         <span className="eyebrow">Community</span>
         <h1 style={{ fontSize: "2rem" }}>Ask, answer, and feel less alone.</h1>
         <p style={{ fontSize: "0.9rem" }}>
@@ -131,17 +250,58 @@ export default function Community({ volunteerToken, volunteerInfo }) {
               <ConsentHint show={postBlocked} />
             </>
           )}
-          <button type="submit" className="btn btn-primary" disabled={postBlocked} style={{ width: "100%", justifyContent: "center" }}>Post</button>
+          <button type="submit" className="btn btn-primary" disabled={postBlocked || posting} style={{ width: "100%", justifyContent: "center" }}>{posting ? "Posting..." : "Post"}</button>
         </form>
       </div>
 
       {/* Feed */}
       <div>
+        {/* Topic filter — one chip per topic chosen in the post form */}
+        {!loading && posts.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1.4rem" }}>
+            {["All", ...TOPICS].map(t => {
+              const active = topicFilter === t;
+              const count = t === "All" ? posts.length : (topicCounts[t] || 0);
+              return (
+                <button
+                  key={t}
+                  onClick={() => chooseTopic(t)}
+                  className="chip"
+                  aria-pressed={active}
+                  style={{
+                    fontSize: "0.82rem", padding: "0.35em 0.95em", cursor: "pointer",
+                    border: `1.5px solid ${active ? "var(--purple-deep)" : "var(--lavender)"}`,
+                    background: active ? "var(--purple-deep)" : "white",
+                    color: active ? "white" : "var(--purple-deep)",
+                    fontWeight: 700
+                  }}
+                >
+                  {t} <span style={{ opacity: 0.7, fontWeight: 400 }}>({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {loading && <p>Loading...</p>}
         {!loading && posts.length === 0 && <p style={{ color: "var(--gray)" }}>No posts yet. Be the first to share something.</p>}
+        {!loading && posts.length > 0 && sortedPosts.length === 0 && (
+          <p style={{ color: "var(--gray)" }}>No posts about {topicFilter} yet. Be the first to share something.</p>
+        )}
 
-        {posts.map(post => (
-          <div key={post.id} className="card" style={{ marginBottom: "1.2rem" }}>
+        {visiblePosts.map((post, i) => {
+          // Past the first batch, show an age heading whenever the age group changes.
+          const group = ageGroup(post.created_at);
+          const showHeading = i >= INITIAL_POSTS &&
+            (i === INITIAL_POSTS || ageGroup(visiblePosts[i - 1].created_at) !== group);
+          return (
+          <div key={post.id}>
+          {showHeading && (
+            <h3 style={{ fontSize: "1rem", color: "var(--purple-deep)", margin: "1.6rem 0 0.8rem", paddingBottom: "0.3rem", borderBottom: "1.5px solid #ECDCFB" }}>
+              {group}
+            </h3>
+          )}
+          <div className="card" style={{ marginBottom: "1.2rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div>
                 <div style={{ display: "flex", gap: "0.6rem", alignItems: "baseline", flexWrap: "wrap" }}>
@@ -151,12 +311,59 @@ export default function Community({ volunteerToken, volunteerInfo }) {
                 </div>
                 {post.topic && <span className="tag" style={{ marginTop: "0.4rem", display: "inline-block" }}>{post.topic}</span>}
               </div>
-              <button onClick={() => flag(post.id)} title="Flag this post" className="chip" style={{ fontSize: "0.75rem", padding: "0.3em 0.8em", border: "none" }}>
-                🚩 Flag
-              </button>
+              <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {myKeys[post.id] && editingId !== post.id && (
+                  <>
+                    <button onClick={() => startEdit(post)} className="btn-ghost btn" style={{ fontSize: "0.75rem", padding: "0.3em 0.8em" }}>
+                      ✏️ Edit
+                    </button>
+                    <button onClick={() => { setEditingId(null); setConfirmDeleteId(post.id); }} className="btn-ghost btn" style={{ fontSize: "0.75rem", padding: "0.3em 0.8em", color: "var(--pink-deep)" }}>
+                      🗑️ Delete
+                    </button>
+                  </>
+                )}
+                <button onClick={() => flag(post.id)} title="Flag this post" className="chip" style={{ fontSize: "0.75rem", padding: "0.3em 0.8em", border: "none" }}>
+                  🚩 Flag
+                </button>
+              </div>
             </div>
-            <p style={{ marginTop: "0.8rem", color: "var(--ink)" }}>{post.content}</p>
-            <p style={{ fontSize: "0.78rem", color: "var(--gray-soft)" }}>{timeAgo(post.created_at)}</p>
+
+            {/* Delete confirmation — shown inline so it matches the rest of the page */}
+            {confirmDeleteId === post.id && (
+              <div className="note-soft" style={{ marginTop: "0.8rem", fontSize: "0.88rem" }}>
+                Delete this post? This can't be undone, and any replies to it will be removed too.
+                <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.6rem" }}>
+                  <button onClick={() => deleteMine(post.id)} className="btn btn-primary" style={{ fontSize: "0.8rem", padding: "0.35em 1em" }}>Yes, delete</button>
+                  <button onClick={() => setConfirmDeleteId(null)} className="btn btn-ghost" style={{ fontSize: "0.8rem", padding: "0.35em 1em" }}>Cancel</button>
+                </div>
+              </div>
+            )}
+
+            {editingId === post.id ? (
+              <div style={{ marginTop: "0.8rem" }}>
+                <div className="field">
+                  <label>Topic</label>
+                  <select value={editTopic} onChange={e => setEditTopic(e.target.value)}>
+                    {TOPICS.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Your post</label>
+                  <textarea rows={4} value={editText} onChange={e => setEditText(e.target.value)} />
+                  <span className="field-hint">Please don't share personal identifying information.</span>
+                </div>
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <button onClick={() => saveEdit(post.id)} disabled={!editText.trim()} className="btn btn-primary" style={{ fontSize: "0.85rem" }}>Save and repost</button>
+                  <button onClick={() => setEditingId(null)} className="btn btn-ghost" style={{ fontSize: "0.85rem" }}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <p style={{ marginTop: "0.8rem", color: "var(--ink)" }}>{post.content}</p>
+            )}
+            <p style={{ fontSize: "0.78rem", color: "var(--gray-soft)" }}>
+              {timeAgo(post.created_at)}{post.edited_at && " · edited"}
+              {myKeys[post.id] && <span style={{ marginLeft: "0.5rem", color: "var(--purple-deep)", fontWeight: 700 }}>· Your post</span>}
+            </p>
 
             {/* Replies */}
             <div style={{ marginTop: "0.6rem" }}>
@@ -194,8 +401,24 @@ export default function Community({ volunteerToken, volunteerInfo }) {
               </div>
             </div>
           </div>
-        ))}
+          </div>
+          );
+        })}
+
+        {hiddenCount > 0 && (
+          <div style={{ textAlign: "center", marginTop: "0.5rem" }}>
+            <button onClick={() => setVisibleCount(visibleCount + MORE_STEP)} className="btn btn-ghost">
+              See more ({hiddenCount} older post{hiddenCount === 1 ? "" : "s"})
+            </button>
+          </div>
+        )}
       </div>
+
+      {toast && (
+        <div className={`toast${toast.error ? " toast-error" : ""}`} role="status" aria-live="polite">
+          {toast.text}
+        </div>
+      )}
     </div>
   );
 }

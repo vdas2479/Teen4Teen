@@ -226,3 +226,30 @@ button[disabled] { opacity: 0.5; cursor: not-allowed; transform: none !important
   font-size: 1.2rem;
   flex-shrink: 0;
 }
+
+/* ── Toast (small confirmation popup, bottom-centre of the screen) ── */
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: calc(100vw - 2rem);
+  background: white;
+  color: var(--purple-deep);
+  border: 1.5px solid var(--lavender);
+  border-radius: 999px;
+  box-shadow: var(--shadow-soft);
+  padding: 0.75em 1.4em;
+  font-weight: 700;
+  font-size: 0.92rem;
+  animation: toast-in 0.25s ease-out;
+}
+.toast-error { color: var(--pink-deep); border-color: #FBCFE8; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}

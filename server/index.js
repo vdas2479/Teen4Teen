@@ -69,7 +69,10 @@ app.listen(PORT, () => {
 
 // ── Global error handler ──────────────────────────────────────────────
 app.use((err, req, res, next) => {
-  console.error("Request error:", err.message);
+  // Supabase errors carry the useful part in details/hint/code, so log those too.
+  console.error(`Request error on ${req.method} ${req.originalUrl}:`, err?.message || err,
+    err?.details ? `| details: ${err.details}` : "", err?.hint ? `| hint: ${err.hint}` : "",
+    err?.code ? `| code: ${err.code}` : "");
   if (res.headersSent) return next(err);
   res.status(500).json({ error: "Something went wrong on our end. Please try again." });
 });
