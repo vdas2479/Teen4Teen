@@ -2,6 +2,7 @@ import express from "express";
 import * as db from "../db.js";
 import { asyncHandler } from "../asyncHandler.js";
 import { requireAdmin } from "../adminAuth.js";
+import { directImageUrl } from "../imageUrl.js";
 
 const router = express.Router();
 
@@ -10,15 +11,36 @@ router.get("/", asyncHandler(async (req, res) => {
   res.json({ workshops: workshops.filter(w => w.is_visible !== false) });
 }));
 
+const WORKSHOP_FIELDS = ["title", "date", "time", "format", "location_or_link", "description", "flyer_url", "is_visible"];
+// Added after launch, so older databases may not have them yet.
+const OPTIONAL_WORKSHOP_COLUMNS = ["flyer_url"];
+
+// Keeps only known workshop fields and turns blank date/time into null
+// (the database's date/time columns reject an empty string).
+function cleanWorkshop(body) {
+  const out = {};
+  for (const key of WORKSHOP_FIELDS) {
+    if (!(key in body)) continue;
+    const val = typeof body[key] === "string" ? body[key].trim() : body[key];
+    out[key] = (key === "date" || key === "time") && !val ? null : val;
+  }
+  if (out.flyer_url) out.flyer_url = directImageUrl(out.flyer_url);
+  return out;
+}
+
 router.post("/", requireAdmin, asyncHandler(async (req, res) => {
-  const { title, date, time, format, location_or_link, description } = req.body;
-  if (!title || !date) return res.status(400).json({ error: "Title and date are required." });
-  const workshop = await db.insert("workshops", { title, date, time, format, location_or_link, description, is_visible: true });
+  const fields = cleanWorkshop(req.body);
+  if (!fields.title || !fields.date) return res.status(400).json({ error: "Title and date are required." });
+  const workshop = await db.insert("workshops", { format: "virtual", ...fields, is_visible: true },
+    { optionalColumns: OPTIONAL_WORKSHOP_COLUMNS });
   res.status(201).json({ workshop });
 }));
 
 router.patch("/:id", requireAdmin, asyncHandler(async (req, res) => {
-  const updated = await db.update("workshops", req.params.id, req.body);
+  const fields = cleanWorkshop(req.body);
+  if ("title" in fields && !fields.title) return res.status(400).json({ error: "Title can't be empty." });
+  if ("date" in fields && !fields.date) return res.status(400).json({ error: "Date can't be empty." });
+  const updated = await db.update("workshops", req.params.id, fields, { optionalColumns: OPTIONAL_WORKSHOP_COLUMNS });
   if (!updated) return res.status(404).json({ error: "Workshop not found." });
   res.json({ workshop: updated });
 }));

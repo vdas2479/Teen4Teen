@@ -6,6 +6,7 @@ import { notifyAdmin, notifyVolunteer } from "../notify.js";
 import { recordConsent } from "../consent.js";
 import { asyncHandler } from "../asyncHandler.js";
 import { requireAdmin } from "../adminAuth.js";
+import { safeVolunteer } from "./volunteers.js";
 
 const router = express.Router();
 
@@ -39,7 +40,8 @@ router.get("/:id/matches", requireAdmin, asyncHandler(async (req, res) => {
   const request = await db.getOne("meeting_requests", req.params.id);
   if (!request) return res.status(404).json({ error: "Request not found." });
   const volunteers = await db.list("volunteers");
-  const suggestions = rankVolunteers(request, volunteers);
+  const suggestions = rankVolunteers(request, volunteers)
+    .map(s => ({ ...s, volunteer: safeVolunteer(s.volunteer) }));
   res.json({ suggestions });
 }));
 
@@ -94,7 +96,8 @@ router.get("/:id/chat", requireAdmin, asyncHandler(async (req, res) => {
 }));
 
 router.patch("/:id", requireAdmin, asyncHandler(async (req, res) => {
-  const updated = await db.update("meeting_requests", req.params.id, req.body);
+  const { id, created_at, ...patch } = req.body || {};
+  const updated = await db.update("meeting_requests", req.params.id, patch);
   if (!updated) return res.status(404).json({ error: "Request not found." });
   res.json({ request: updated });
 }));

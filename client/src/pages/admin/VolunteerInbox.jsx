@@ -1,31 +1,45 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import { useAdminAction, AdminNotice } from "./AdminNotice";
 
+// Admin inbox for private message threads started by approved volunteers.
 export default function VolunteerInbox() {
   const [chats, setChats] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const scrollBoxRef = useRef(null);
   const prevCountRef = useRef(0);
+  const { notice, run, show, clear } = useAdminAction();
 
-  useEffect(() => {
-    api.listAdminChats().then(d => setChats(d.chats));
-  }, []);
+  // Loads the list of volunteer threads.
+  function loadChats() {
+    return api.listAdminChats()
+      .then(d => setChats(d.chats || []))
+      .catch(e => show("error", `Could not load volunteer messages: ${e.message}`))
+      .finally(() => setLoaded(true));
+  }
 
+  useEffect(() => { loadChats(); }, []);
+
+  // Opens (or closes) one volunteer's thread.
   async function openChat(chatId) {
     if (activeId === chatId) { setActiveId(null); setMessages([]); return; }
     setActiveId(chatId);
-    const d = await api.getAdminChat(chatId);
-    setMessages(d.messages);
+    setMessages([]);
+    await run(async () => {
+      const d = await api.getAdminChat(chatId);
+      setMessages(d.messages);
+    });
   }
 
+  // Polls the open thread every 5 seconds; a dropped poll is ignored and retried next time.
   useEffect(() => {
     if (!activeId) return;
-    const interval = setInterval(async () => {
-      const d = await api.getAdminChat(activeId);
-      setMessages(d.messages);
+    const interval = setInterval(() => {
+      api.getAdminChat(activeId).then(d => setMessages(d.messages)).catch(() => {});
     }, 5000);
     return () => clearInterval(interval);
   }, [activeId]);
@@ -37,18 +51,19 @@ export default function VolunteerInbox() {
     prevCountRef.current = messages.length;
   }, [messages]);
 
+  // Sends the admin's reply; the draft is kept if sending fails so nothing typed is lost.
   async function send(e) {
     e.preventDefault();
     if (!draft.trim() || sending || !activeId) return;
     setSending(true);
-    try {
+    await run(async () => {
       await api.replyAdminChat(activeId, draft.trim());
       setDraft("");
       const d = await api.getAdminChat(activeId);
       setMessages(d.messages);
-      api.listAdminChats().then(d => setChats(d.chats));
-    } catch (_) {}
-    finally { setSending(false); }
+      loadChats();
+    });
+    setSending(false);
   }
 
   const activeChat = chats.find(c => c.id === activeId);
@@ -60,9 +75,11 @@ export default function VolunteerInbox() {
         Private messages from your volunteers — video suggestions, questions, feedback.
       </p>
 
-      {chats.length === 0 && <p style={{ color: "var(--gray)" }}>No messages from volunteers yet.</p>}
+      <AdminNotice notice={notice} onClose={clear} />
+      {!loaded && <p>Loading...</p>}
+      {loaded && chats.length === 0 && <p style={{ color: "var(--gray)" }}>No messages from volunteers yet.</p>}
 
-      <div style={{ display: "grid", gridTemplateColumns: activeId ? "280px 1fr" : "1fr", gap: "1rem", alignItems: "flex-start" }}>
+      <div className="stack-mobile" style={{ display: "grid", gridTemplateColumns: activeId ? "280px 1fr" : "1fr", gap: "1rem", alignItems: "flex-start" }}>
         {/* Thread list */}
         <div>
           {chats.map(c => (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import { useAdminAction, AdminNotice } from "./AdminNotice";
 
 const STATUSES = ["Pending", "In Review", "Awaiting Mock Session", "Flagged for Interview", "Approved", "Declined"];
 const EMPTY_INTERVIEW = { date: "", time: "", format: "virtual", link_or_location: "", notes: "" };
@@ -12,7 +13,9 @@ export default function ApplicationInbox() {
   const [interviewForm, setInterviewForm] = useState(EMPTY_INTERVIEW);
   const [scheduling, setScheduling] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const { notice, run, clear } = useAdminAction();
 
+  // Fetches applications for the selected status filter.
   function load() {
     setLoadError("");
     api.listVolunteers(filter || undefined)
@@ -21,21 +24,24 @@ export default function ApplicationInbox() {
   }
   useEffect(load, [filter]);
 
-  async function setStatus(id, status) {
-    await api.updateVolunteer(id, { status });
-    load();
+  // Moves an application to a new status and refreshes the list.
+  async function setStatus(v, status) {
+    const ok = await run(() => api.updateVolunteer(v.id, { status }), `${v.name} is now "${status}".`);
+    if (ok) load();
   }
 
+  // Permanently removes a declined application after confirmation.
   async function deleteVolunteer(v) {
     if (!window.confirm(`Permanently delete ${v.name}'s application and all their data? This cannot be undone.`)) return;
-    await api.deleteVolunteer(v.id);
-    load();
+    const ok = await run(() => api.deleteVolunteer(v.id), `${v.name}'s application was deleted.`);
+    if (ok) load();
   }
 
+  // Fully approves a volunteer, which also triggers their welcome email.
   async function finalApprove(v) {
-    await api.approveVolunteer(v.id);
-    load();
-    alert(`${v.name} has been approved. A confirmation email has been sent to ${v.email}.`);
+    const ok = await run(() => api.approveVolunteer(v.id),
+      `${v.name} is approved. If email is set up, a welcome email went to ${v.email}; otherwise let them know directly.`);
+    if (ok) load();
   }
 
   function openScheduler(id) {
@@ -48,12 +54,9 @@ export default function ApplicationInbox() {
     if (scheduling) return;
     setScheduling(true);
     try {
-      await api.scheduleInterview(v.id, interviewForm);
-      alert(`Interview scheduled. An email with the details has been sent to ${v.email}.`);
-      setScheduleFor(null);
-      setInterviewForm(EMPTY_INTERVIEW);
-    } catch (err) {
-      alert(err.message);
+      const ok = await run(() => api.scheduleInterview(v.id, interviewForm),
+        `Interview with ${v.name} saved. If email is set up, the details went to ${v.email}.`);
+      if (ok) { setScheduleFor(null); setInterviewForm(EMPTY_INTERVIEW); load(); }
     } finally {
       setScheduling(false);
     }
@@ -70,6 +73,7 @@ export default function ApplicationInbox() {
         <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={load}>↻ Refresh</button>
       </div>
 
+      <AdminNotice notice={notice} onClose={clear} />
       {loadError && (
         <div style={{ background: "#FEE2E2", color: "#991B1B", borderRadius: 8, padding: "0.6rem 0.9rem", marginBottom: "1rem", fontSize: "0.88rem" }}>
           {loadError}
@@ -100,21 +104,28 @@ export default function ApplicationInbox() {
 
           {expanded === v.id && (
             <div style={{ marginTop: "0.8rem", fontSize: "0.9rem" }}>
+              <p><strong>Applied:</strong> {v.created_at ? new Date(v.created_at).toLocaleDateString() : "—"} · <strong>Age range:</strong> {{ "13_17": "13–17", "18_plus": "18+" }[v.age_range] || v.age_range || "—"}</p>
               <p><strong>Country:</strong> {v.country || "—"}</p>
               <p><strong>Therapist / professional:</strong> {v.is_therapist ? "Yes" : "No"}</p>
               <p><strong>Open to peer support:</strong> {v.is_peer_supporter ? "Yes" : "No"}</p>
               <p><strong>Languages:</strong> {v.languages || "—"}</p>
               <p><strong>Availability:</strong> {v.availability_hours || "—"} hrs/wk, {v.timezone || "—"}</p>
               <p><strong>Motivation:</strong> {v.motivation || "—"}</p>
+              {v.interview_date && (
+                <p className="note-soft" style={{ fontSize: "0.85rem" }}>
+                  <strong>Interview scheduled:</strong> {v.interview_date}{v.interview_time ? ` at ${v.interview_time}` : ""} · {v.interview_format === "in-person" ? "In person" : "Virtual"}
+                  {v.interview_link_or_location ? ` · ${v.interview_link_or_location}` : ""}
+                </p>
+              )}
 
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
                 {v.status === "Pending" && (
                   <>
-                    <button className="btn btn-primary" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Awaiting Mock Session")}>
+                    <button className="btn btn-primary" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Awaiting Mock Session")}>
                       Approve for onboarding →
                     </button>
-                    <button className="btn btn-secondary" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Flagged for Interview")}>Flag for interview</button>
-                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Declined")}>Decline</button>
+                    <button className="btn btn-secondary" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Flagged for Interview")}>Flag for interview</button>
+                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Declined")}>Decline</button>
                   </>
                 )}
 
@@ -123,8 +134,8 @@ export default function ApplicationInbox() {
                     <button className="btn btn-primary" style={{ fontSize: "0.8rem" }} onClick={() => finalApprove(v)}>
                       Final approve ✓ (sends email)
                     </button>
-                    <button className="btn btn-secondary" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Flagged for Interview")}>Flag for interview</button>
-                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Declined")}>Decline</button>
+                    <button className="btn btn-secondary" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Flagged for Interview")}>Flag for interview</button>
+                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Declined")}>Decline</button>
                   </>
                 )}
 
@@ -136,19 +147,19 @@ export default function ApplicationInbox() {
                     <button className="btn btn-secondary" style={{ fontSize: "0.8rem" }} onClick={() => finalApprove(v)}>
                       Final approve ✓ (sends email)
                     </button>
-                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Declined")}>Decline</button>
+                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Declined")}>Decline</button>
                   </>
                 )}
 
                 {v.status === "Approved" && (
-                  <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Pending")}>
+                  <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Pending")}>
                     Reset to Pending
                   </button>
                 )}
 
                 {v.status === "Declined" && (
                   <>
-                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v.id, "Pending")}>
+                    <button className="btn btn-ghost" style={{ fontSize: "0.8rem" }} onClick={() => setStatus(v,"Pending")}>
                       Reset to Pending
                     </button>
                     <button className="btn btn-ghost" style={{ fontSize: "0.8rem", color: "#C0392B" }} onClick={() => deleteVolunteer(v)}>

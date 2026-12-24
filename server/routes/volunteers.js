@@ -7,6 +7,13 @@ import { requireAdmin } from "../adminAuth.js";
 
 const router = express.Router();
 
+// Removes login secrets (password hash, session token) before a volunteer record leaves the server.
+export function safeVolunteer(v) {
+  if (!v) return v;
+  const { password_hash, session_token, ...rest } = v;
+  return rest;
+}
+
 router.post("/", asyncHandler(async (req, res) => {
   const { name, email, country, age_range, is_therapist, is_peer_supporter,
           languages, availability_hours, timezone, motivation } = req.body;
@@ -56,7 +63,7 @@ router.post("/", asyncHandler(async (req, res) => {
     `Thanks for applying to volunteer with Teen4Teen, ${name}! An admin will review your application shortly. Once approved, you can head to ${onboardingLink} to complete your short orientation checklist and practice session.`
   );
 
-  res.status(201).json({ volunteer });
+  res.status(201).json({ volunteer: safeVolunteer(volunteer) });
 }));
 
 // Return only the status details an applicant needs to enter volunteer onboarding.
@@ -79,13 +86,15 @@ router.get("/onboarding-lookup", asyncHandler(async (req, res) => {
 router.get("/", requireAdmin, asyncHandler(async (req, res) => {
   const filters = req.query.status ? { status: req.query.status } : {};
   const volunteers = await db.list("volunteers", filters);
-  res.json({ volunteers });
+  res.json({ volunteers: volunteers.map(safeVolunteer) });
 }));
 
 router.patch("/:id", requireAdmin, asyncHandler(async (req, res) => {
-  const updated = await db.update("volunteers", req.params.id, req.body);
+  // Login secrets and ids are never changed through this route.
+  const { password_hash, session_token, id, created_at, ...patch } = req.body || {};
+  const updated = await db.update("volunteers", req.params.id, patch);
   if (!updated) return res.status(404).json({ error: "Volunteer not found." });
-  res.json({ volunteer: updated });
+  res.json({ volunteer: safeVolunteer(updated) });
 }));
 
 router.post("/:id/approve", requireAdmin, asyncHandler(async (req, res) => {
@@ -106,7 +115,7 @@ router.post("/:id/approve", requireAdmin, asyncHandler(async (req, res) => {
     `Hi ${volunteer.name},\n\nCongratulations! We're delighted to welcome you as a ${tierLabel} on Teen4Teen.\n\nYour application has been reviewed and you are now fully approved. You can log in to your volunteer dashboard at any time to see seekers you've been matched with and track your sessions:\n\n${dashboardLink}\n\nThank you for your commitment to supporting others. We're glad you're here.\n\n— The Teen4Teen team`
   );
 
-  res.json({ volunteer: updated });
+  res.json({ volunteer: safeVolunteer(updated) });
 }));
 
 router.delete("/:id", requireAdmin, asyncHandler(async (req, res) => {
@@ -147,7 +156,7 @@ router.post("/:id/schedule-interview", requireAdmin, asyncHandler(async (req, re
     `Hi ${volunteer.name},\n\nWe'd love to have a short conversation with you as part of your Teen4Teen application. Here are your interview details:\n\nDate: ${date}\nTime: ${time}\nFormat: ${format === "in-person" ? "In person" : "Virtual"}${locationLine}${notesLine}\n\nIf you need to reschedule or have any questions, please reach out via the Help page on the site.\n\nLooking forward to speaking with you!\n\n— The Teen4Teen team`
   );
 
-  res.json({ volunteer: updated });
+  res.json({ volunteer: safeVolunteer(updated) });
 }));
 
 export default router;

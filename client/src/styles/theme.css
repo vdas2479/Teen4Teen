@@ -236,6 +236,12 @@ button[disabled] { opacity: 0.5; cursor: not-allowed; transform: none !important
   /* A sticky header that has wrapped onto several lines would cover too much of a small screen. */
   .site-header { position: static !important; }
   .page, .page-narrow { padding-left: 1rem; padding-right: 1rem; }
+  /* Admin dashboard: sidebar becomes a top bar with tabs wrapping into pills. */
+  .admin-shell { flex-direction: column; }
+  .admin-sidebar { width: auto !important; border-right: none !important; border-bottom: 1px solid rgba(233,213,255,0.6); padding: 1rem !important; }
+  .admin-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .admin-tab { width: auto !important; margin-bottom: 0 !important; font-size: 0.78rem !important; padding: 0.45em 0.75em !important; }
+  .admin-main { padding: 1.2rem 1rem !important; }
 }
 
 /* ── Toast (small confirmation popup, bottom-centre of the screen) ── */

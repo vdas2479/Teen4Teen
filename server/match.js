@@ -44,7 +44,8 @@ export function rankVolunteers(meetingRequest, volunteers) {
 
       return { volunteer: v, score, rationale: reasons.join(". ") };
     })
-    .filter(r => r.score > 0)
+    // Zero-score volunteers are still offered (ranked last) so an admin is never told
+    // "no matches" while approved volunteers exist; the admin makes the final call.
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 

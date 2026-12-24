@@ -72,6 +72,7 @@ create table videos (
   id uuid primary key default gen_random_uuid(),
   youtube_url text not null,
   title text not null,
+  creator text,
   description text,
   category_tag text,
   is_visible boolean default true,
@@ -86,6 +87,7 @@ create table workshops (
   format text, -- 'in-person' | 'virtual'
   location_or_link text,
   description text,
+  flyer_url text,
   is_visible boolean default true,
   created_at timestamptz default now()
 );

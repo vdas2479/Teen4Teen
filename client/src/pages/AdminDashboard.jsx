@@ -19,7 +19,7 @@ const TABS = {
   meetings: ["Meeting Requests + Matching", "💌", MeetingRequestInbox],
   seekerChats: ["Seeker Chats", "🔎", ChatReview],
   community: ["Community Moderator", "💬", CommunityModerator],
-  videos: ["Video Manager", "🎬", VideoManager],
+  videos: ["Podcast Videos", "🎬", VideoManager],
   workshops: ["Workshop Manager", "🗓️", WorkshopManager],
   volunteerInbox: ["Volunteer Inbox", "✉️", VolunteerInbox],
   siteSettings: ["Site Settings", "⚙️", SiteSettings],
@@ -38,8 +38,8 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
   }
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh" }}>
-      <aside style={{ width: 250, padding: "1.6rem 1.2rem", background: "rgba(255,255,255,0.7)", borderRight: "1px solid rgba(233,213,255,0.6)" }}>
+    <div className="admin-shell" style={{ display: "flex", minHeight: "100vh" }}>
+      <aside className="admin-sidebar" style={{ width: 250, flexShrink: 0, padding: "1.6rem 1.2rem", background: "rgba(255,255,255,0.7)", borderRight: "1px solid rgba(233,213,255,0.6)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.6rem" }}>
           <span style={{
             width: 34, height: 34, borderRadius: "50%", overflow: "hidden",
@@ -54,11 +54,12 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
           Logged in as<br /><strong style={{ color: "var(--ink)" }}>{adminEmail}</strong>
         </p>
 
+        <nav className="admin-tabs">
         {Object.entries(TABS).map(([key, [label, emoji]]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
-            className="btn"
+            className="btn admin-tab"
             style={{
               display: "flex", alignItems: "center", gap: "0.6rem",
               width: "100%", textAlign: "left", marginBottom: "0.45rem",
@@ -71,11 +72,12 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             <span>{emoji}</span> {label}
           </button>
         ))}
+        </nav>
         <button onClick={logout} className="btn btn-ghost" style={{ width: "100%", marginTop: "1.2rem", fontSize: "0.8rem" }}>
           Log out
         </button>
       </aside>
-      <main style={{ flex: 1, padding: "2.2rem" }}>
+      <main className="admin-main" style={{ flex: 1, minWidth: 0, padding: "2.2rem" }}>
         <Component />
       </main>
     </div>

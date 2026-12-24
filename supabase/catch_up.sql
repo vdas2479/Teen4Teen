@@ -77,6 +77,10 @@ alter table chat_messages add column if not exists proposed_call_time text;
 alter table chats enable row level security;
 alter table chat_messages enable row level security;
 
+-- ── Workshops (flyer image) and podcast videos (creator name) ──
+alter table workshops add column if not exists flyer_url text;
+alter table videos add column if not exists creator text;
+
 -- ── Workshop RSVPs ──
 create table if not exists workshop_rsvps (
   id uuid primary key default gen_random_uuid(),

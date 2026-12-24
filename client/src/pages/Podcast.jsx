@@ -3,8 +3,9 @@ import { api } from "../api";
 
 const TAGS = ["All", "Anxiety", "Self-Worth", "Grief", "Relationships", "Identity", "Healing", "General"];
 
-function youtubeId(url) {
-  const match = url.match(/(?:v=|\.be\/)([a-zA-Z0-9_-]{11})/);
+// Pulls the 11-character video id out of any common YouTube link (watch, youtu.be, shorts, embed, live).
+function youtubeId(url = "") {
+  const match = url.match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([a-zA-Z0-9_-]{11})/);
   return match ? match[1] : null;
 }
 
