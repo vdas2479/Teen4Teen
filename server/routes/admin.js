@@ -2,7 +2,7 @@ import express from "express";
 import * as db from "../db.js";
 import { supabase } from "../db.js";
 import { asyncHandler } from "../asyncHandler.js";
-import { createAdminSession, requireAdmin } from "../adminAuth.js";
+import { createAdminSession, requireAdmin, getPrimaryAdminCredentials } from "../adminAuth.js";
 
 const router = express.Router();
 
@@ -35,17 +35,12 @@ router.post("/login", asyncHandler(async (req, res) => {
   // ── 1. Primary admin account ───────────────────────────────────────────
   // Override on the host (Render → Environment) with ADMIN_EMAIL /
   // ADMIN_PASSWORD. DEV_ADMIN_* are the older names, still honoured.
-  const adminEmail =
-    process.env.ADMIN_EMAIL || process.env.DEV_ADMIN_EMAIL ||
-    (process.env.NODE_ENV === "production" ? "" : "midge2100@gmail.com");
-  const adminPassword =
-    process.env.ADMIN_PASSWORD || process.env.DEV_ADMIN_PASSWORD ||
-    (process.env.NODE_ENV === "production" ? "" : "teen4teen");
+  const { email: adminEmail, password: adminPassword } = getPrimaryAdminCredentials();
 
   const emailMatches = Boolean(adminEmail && adminPassword) &&
-    email.trim().toLowerCase() === adminEmail.trim().toLowerCase();
+    email.trim().toLowerCase() === adminEmail;
   if (emailMatches && password === adminPassword) {
-    return res.json({ token: createAdminSession(), email: adminEmail.trim().toLowerCase() });
+    return res.json({ token: createAdminSession(), email: adminEmail });
   }
 
   // ── 2. Supabase Auth admins ────────────────────────────────────────────
@@ -73,6 +68,69 @@ router.get("/overview", requireAdmin, asyncHandler(async (req, res) => {
     new_meeting_requests: requests.filter(r => r.status === "New").length,
     flagged_posts: posts.filter(p => (p.flag_count || 0) > 0).length,
     total_volunteers: volunteers.length
+  });
+}));
+
+// Tables the app reads/writes; the system check counts rows in each.
+const CHECK_TABLES = [
+  "volunteers", "onboarding_progress", "meeting_requests", "community_posts", "chats",
+  "chat_messages", "volunteer_admin_chats", "volunteer_admin_messages", "consent_records",
+  "videos", "workshops", "workshop_rsvps", "admins", "site_settings"
+];
+
+// Works out which kind of Supabase key is configured (never returns the key itself).
+function supabaseKeyKind() {
+  const key = (process.env.SUPABASE_SERVICE_KEY || "").trim();
+  if (!key) return "none";
+  if (key.startsWith("sb_secret_")) return "secret";
+  if (key.startsWith("sb_publishable_")) return "public";
+  try {
+    const payload = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString("utf8"));
+    if (payload.role === "service_role") return "secret";
+    if (payload.role === "anon") return "public";
+  } catch { /* not a JWT */ }
+  return "unknown";
+}
+
+// Admin-only health report: where data lives, which key is used, and row counts per table,
+// with plain-English warnings so problems can be diagnosed from the dashboard.
+router.get("/diagnostics", requireAdmin, asyncHandler(async (req, res) => {
+  const keyKind = supabase ? supabaseKeyKind() : "none";
+  const tables = [];
+  for (const name of CHECK_TABLES) {
+    if (supabase) {
+      // Fetch one row rather than head:true — HEAD requests hide "table missing" errors.
+      const { count, error } = await supabase.from(name).select("*", { count: "exact" }).limit(1);
+      tables.push(error
+        ? { name, ok: false, error: error.message || error.code || "Unknown error" }
+        : { name, ok: true, count: count ?? 0 });
+    } else {
+      try {
+        const rows = await db.list(name);
+        tables.push({ name, ok: true, count: Array.isArray(rows) ? rows.length : 0 });
+      } catch (e) {
+        tables.push({ name, ok: false, error: e.message });
+      }
+    }
+  }
+
+  const warnings = [];
+  if (db.mode === "local-json" && process.env.NODE_ENV === "production") {
+    warnings.push("The site is NOT connected to Supabase. Data is being kept in a temporary file on Render, which is wiped every time the site redeploys or wakes up from sleep — that's why volunteers and requests disappear. Fix: in Render → Environment, add SUPABASE_URL and SUPABASE_SERVICE_KEY.");
+  }
+  if (keyKind === "public") {
+    warnings.push("SUPABASE_SERVICE_KEY is set to the PUBLIC (anon/publishable) key. Supabase hides private tables like volunteers and meeting requests from that key, so the admin pages look empty. Fix: in Supabase → Project Settings → API Keys, copy the service_role / secret key into Render's SUPABASE_SERVICE_KEY.");
+  }
+  if (tables.some(t => !t.ok)) {
+    warnings.push("Some tables are missing or unreadable (marked below). Fix: run supabase/catch_up.sql in the Supabase SQL Editor (safe to run again).");
+  }
+
+  res.json({
+    data_mode: db.mode,
+    node_env: process.env.NODE_ENV || "development",
+    supabase_key_kind: keyKind,
+    tables,
+    warnings
   });
 }));
 

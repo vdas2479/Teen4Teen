@@ -1,6 +1,8 @@
+// Must be the first import: ESM runs imports before this file's body, so db.js
+// would otherwise read SUPABASE_* before server/.env has been loaded.
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -18,8 +20,6 @@ import adminChatsRouter from "./routes/adminChats.js";
 import adminRouter from "./routes/admin.js";
 import settingsRouter from "./routes/settings.js";
 import { mode } from "./db.js";
-
-dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
