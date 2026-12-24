@@ -74,7 +74,12 @@ router.post("/posts", asyncHandler(async (req, res) => {
     owner_key_hash: hashKey(owner_key),
     edited_at: null,
     edit_history: []
+  }, {
+    // Columns added after launch: if the live DB lacks them, still publish the post.
+    optionalColumns: ["owner_key_hash", "edited_at", "edit_history", "topic", "country", "replies"]
   });
+  // Only hand out an edit key if the database actually stored its hash.
+  const keyStored = !!post.owner_key_hash;
 
   // Approved volunteers post under their own verified tier and are never shown
   // the tickbox, so there is nothing to record for them.
@@ -82,7 +87,7 @@ router.post("/posts", asyncHandler(async (req, res) => {
     await recordConsent(req, { subject_type: "community_post", subject_id: post.id, email: null });
   }
 
-  res.status(201).json({ post: publicPost(post), owner_key });
+  res.status(201).json({ post: publicPost(post), owner_key: keyStored ? owner_key : null });
 }));
 
 // Lets the original poster change their post's text or topic (requires their owner key).

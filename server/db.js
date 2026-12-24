@@ -151,9 +151,29 @@ export async function list(table, filters = {}) {
   return localList(table, filterFn);
 }
 
-export async function insert(table, row) {
+// True when Supabase rejected a write because the table lacks a column (schema behind the code).
+function isMissingColumnError(error) {
+  return !!error && (error.code === "PGRST204" || error.code === "42703");
+}
+
+// Inserts a row. `optionalColumns` lists fields that may be dropped if the live
+// database hasn't been migrated yet (e.g. catch_up.sql not run), so the core
+// write still succeeds instead of failing outright.
+export async function insert(table, row, { optionalColumns = [] } = {}) {
   if (USING_SUPABASE) {
-    const { data, error } = await supabase.from(table).insert(row).select().single();
+    let attempt = { ...row };
+    let { data, error } = await supabase.from(table).insert(attempt).select().single();
+    // Drop one missing optional column per retry, so only what's truly absent is lost.
+    for (let i = 0; i < optionalColumns.length && isMissingColumnError(error); i++) {
+      const named = (error.message || "").match(/'([^']+)' column/)?.[1];
+      const toDrop = named && optionalColumns.includes(named) && named in attempt
+        ? [named]
+        : optionalColumns.filter(c => c in attempt);
+      if (!toDrop.length) break;
+      console.error(`[db] ${table} is missing a column (${error.message}). Saving without ${toDrop.join(", ")}. Run supabase/catch_up.sql in the Supabase SQL Editor to fix this properly.`);
+      for (const col of toDrop) delete attempt[col];
+      ({ data, error } = await supabase.from(table).insert(attempt).select().single());
+    }
     if (error) throw error;
     return data;
   }
